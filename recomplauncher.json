@@ -1,0 +1,55 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "TransOcean - The Shipping Company (macOS)",
+  "repo": "ProfDrLuigi/MacRecomp_TransOcean",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "TransOcean game folder",
+      "help": "The launcher checks your Steam libraries automatically. For a different location, select a folder containing TransOcean.app or TransOcean.exe.",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "optional": true
+    }
+  ],
+  "start": {
+    "program": [
+      "TransOcean - The Shipping Company.app"
+    ],
+    "args": [
+      "--play",
+      "--state",
+      "{data}",
+      "--game",
+      "{input:game}"
+    ]
+  },
+  "system": {
+    "macos": {
+      "version": "26.6",
+      "graphics": {
+        "metal": "4"
+      }
+    }
+  },
+  "saves": [
+    "{data}/users/wintomac/Documents/TransOcean",
+    "{data}/Launcher.plist",
+    "{data}/user.reg"
+  ],
+  "folders": {
+    "saves": [
+      {
+        "path": "{data}/users/wintomac/Documents/TransOcean/Savegames"
+      }
+    ]
+  },
+  "exit_codes": {
+    "2": "Check your game version, local PCNative player, profile lock and Steam online connection."
+  }
+}

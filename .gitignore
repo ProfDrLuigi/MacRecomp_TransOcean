@@ -1,0 +1,16 @@
+*.app/
+*.zip
+*.7z
+*.dylib
+*.dll
+*.exe
+*.gen/
+*.log
+*.sav
+*.reg
+*.loca
+*.tsv
+.DS_Store
+build/
+dist/
+__pycache__/
