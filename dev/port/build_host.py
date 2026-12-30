@@ -53,11 +53,11 @@ def link(build, jobs):
         host = Path(temp)
         replacements = {}
         frontier = runpy.run_path(str(FRONTIER / "build_gc_host.py"))
-        # Unity 4.5.4f1 x64 Mono uses Boehm's Win32 thread registry.
+        # Unity 4.6.1f1 x64 Mono uses Boehm's Win32 thread registry.
         profile = frontier["GcProfile"](
-            checksums="", push_all=0x157174, push_all_stacks=0x155D18,
-            suspend_return=0x155B13, context_returns=(0x155DE1,),
-            resume_returns=(0x155BE4,), duplicate_return=0x155779,
+            checksums="", push_all=0x1571c2, push_all_stacks=0x155D58,
+            suspend_return=0x155B53, context_returns=(0x155E21,),
+            resume_returns=(0x155C24,), duplicate_return=0x1557b9,
         )
         threads = frontier["threads_source"](profile, image_base=MONO_BASE)
         threads = replace_once(threads, "pthread_attr_setstacksize(&at, 8u << 20)",
@@ -68,7 +68,7 @@ static void notify_mono_thread(int reason) {
     if (mono != 0x1f480000000ull || !rt_cur_ctx) return;
     mono_attached = reason == 2;
     const u64 args[3] = {mono, reason, 0};
-    rt_guest_call(rt_cur_ctx, mono + 0x16ae58, 3, args);
+    rt_guest_call(rt_cur_ctx, mono + 0x16aea8, 3, args);
 }
 """
         threads = replace_once(threads, "static void finish_thread(Waitable *w, u32 code) {",
@@ -81,13 +81,13 @@ static void notify_mono_thread(int reason) {
         replacements["build/rt/threads.o"] = host / "threads.o"
         compile_object(REPO / "runtime/user32.c", host / "user32.o", "-DPCNATIVE_NATIVE_REFRESH=1")
         replacements["build/rt/user32.o"] = host / "user32.o"
-        # The Mono runtime in Unity 4.5 emits rel32 calls between independently allocated code
+        # The Mono runtime in Unity 4.6 emits rel32 calls between independently allocated code
         # pages. Keep these reservations within one 1 GiB window. The
-        # pinned Boehm data allocator at 0x15a9b4 also requests executable
+        # pinned Boehm data allocator at 0x15aa00 also requests executable
         # memory. Its heap uses the regular VirtualAlloc path.
         kernel = (REPO / "runtime/kernel32.c").read_text()
         kernel = replace_once(kernel, "    void *p;\n    if (base) {", """    void *p;
-    if (!base && (A4 & 0xf0) && LDS64(c->r[RSP]) != 0x1f48015a9b4ull) {
+    if (!base && (A4 & 0xf0) && LDS64(c->r[RSP]) != 0x1f48015aa00ull) {
         static pthread_mutex_t code_lock = PTHREAD_MUTEX_INITIALIZER;
         static u8 *next_page;
         static u64 remaining;
@@ -111,17 +111,47 @@ static void notify_mono_thread(int reason) {
         pthread_mutex_unlock(&code_lock);
         if (!p) { last_error = 8; RET(0); }
     } else if (base) {""")
+        # Serve the shader programs in memory. All game file reads still use Steam.
+        compile_object(Path(__file__).with_name("render.c"), host / "render.o",
+                       "-O2", f"-I{build}")
+        guest.append(host / "render.o")
+        kernel = replace_once(kernel, "static int file_io(",
+            "extern ssize_t transocean_read(int, void *, size_t, off_t);\nstatic int file_io(")
+        kernel = replace_once(kernel, "pread((int)fd, rt_host_ptr(buf), n, off);",
+                              "transocean_read((int)fd, rt_host_ptr(buf), n, off);")
+        kernel = replace_once(kernel, " : read((int)fd, rt_host_ptr(buf), n);",
+                              " : transocean_read((int)fd, rt_host_ptr(buf), n, -1);")
         (host / "kernel32.c").write_text(kernel)
         compile_object(host / "kernel32.c", host / "kernel32.o")
         replacements["build/rt/kernel32.o"] = host / "kernel32.o"
-        # 4.5 writes its log to the game directory even with -logFile.
+        # The player writes its log to the game directory even with -logFile.
         files = (REPO / "runtime/files.c").read_text()
         files = replace_once(files, "    if (anno1503_scene_path(rest, out, n)) {",
-            """    if (!strcasecmp(rest, "C:/wintomac/TransOcean_Data/output_log.txt")) {
+            """    // The Mac build clears the Unity cache root on every scene load.
+    // Keep the save directory outside that tree even with the Windows player.
+    static const char saves[] = "C:/users/wintomac/AppData/LocalLow/astragon Software GmbH/TransOcean/TransOcean";
+    const size_t count = sizeof(saves) - 1;
+    if (!strncasecmp(rest, saves, count) && (!rest[count] || rest[count] == '/')) {
+        snprintf(out, n, "%s/users/wintomac/Documents/TransOcean%s", rt_user_data_dir(), rest + count);
+        ci_resolve(out);
+        return;
+    }
+    if (!strncasecmp(rest, "/wintomac/TransOcean_Data/SceneData/", 36)) {
+        snprintf(out, n, "%s%s", rt_exe_dir(), rest + 9);
+        ci_resolve(out);
+        return;
+    }
+    if (!strcasecmp(rest, "C:/wintomac/TransOcean_Data/output_log.txt")) {
         snprintf(out, n, "%s/Unity.log", rt_user_data_dir());
         return;
     }
     if (anno1503_scene_path(rest, out, n)) {""")
+        files = replace_once(files, "SHIM(GetFileSizeEx)",
+            "extern off_t transocean_size(int, off_t);\nSHIM(GetFileSizeEx)")
+        files = replace_once(files, "ST64(A2, (u64)st.st_size); RET(1); }",
+            "ST64(A2, (u64)transocean_size(fd, st.st_size)); RET(1); }")
+        files = replace_once(files, "if (A2) ST32(A2, (u32)((u64)st.st_size >> 32));",
+            "st.st_size = transocean_size(fd, st.st_size); if (A2) ST32(A2, (u32)((u64)st.st_size >> 32));")
         (host / "files.c").write_text(files)
         compile_object(host / "files.c", host / "files.o")
         replacements["build/rt/files.o"] = host / "files.o"
@@ -186,7 +216,7 @@ static pthread_mutex_t instance_lock = PTHREAD_MUTEX_INITIALIZER;""")
         interpreter = replace_once(interpreter,
             "caller == 0x1f480070794ull || caller == 0x1f480070771ull ||\n"
             "            caller == 0x1f48036eb96ull",
-            "caller == 0x1f4801322eaull || caller == 0x1f4801322a5ull")
+            "caller == 0x1f48013246eull || caller == 0x1f480132429ull")
         interpreter = replace_once(interpreter, "0x8b4910538b49084bull", "0x8b4918538b49104bull")
         interpreter = replace_once(interpreter, "    int jit = rt_jit_enabled(), boundary = 1;",
             """    int jit = rt_jit_enabled(), boundary = 1;
@@ -225,11 +255,11 @@ static pthread_mutex_t instance_lock = PTHREAD_MUTEX_INITIALIZER;""")
         # MSVC's static longjmp restores the guest registers but also needs
         # to leave the intervening ARM64 frames. Pair it with the lifter's
         # --msvc-setjmp resume labels for this pinned Unity player.
-        source = generated / "recomp_transocean_0074.c"
+        source = next(x for x in generated.glob("recomp_transocean_*.c") if "void f_100005bd010(Ctx *c) {" in x.read_text())
         header, contents = source.read_text().split("\n", 1)
         for address, call in (
-            ("100005ac8e0", "rt_guest_setjmp(c, c->r[RCX]);"),
-            ("100005ac7e0", "rt_guest_longjmp(c, c->r[RCX], c->r[RDX]);"),
+            ("100005bd010", "rt_guest_setjmp(c, c->r[RCX]);"),
+            ("100005bcf10", "rt_guest_longjmp(c, c->r[RCX], c->r[RDX]);"),
         ):
             marker = f"void f_{address}(Ctx *c) {{"
             contents = replace_once(contents, marker, marker + "\n    " + call)

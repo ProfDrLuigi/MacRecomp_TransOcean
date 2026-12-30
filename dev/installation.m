@@ -3,8 +3,6 @@
 #include <sys/stat.h>
 #include <stdio.h>
 
-static NSString *const appName = @"TransOcean - The Shipping Company.app";
-
 static NSString *sha256(NSURL *url) {
     NSFileHandle *handle = [NSFileHandle fileHandleForReadingFromURL:url error:nil];
     if (!handle) return nil;
@@ -29,23 +27,11 @@ static NSString *sha256(NSURL *url) {
 static NSURL *gameFolder(NSURL *selection) {
     if (!selection) return nil;
     NSFileManager *fm = NSFileManager.defaultManager;
-    if ([selection.pathExtension.lowercaseString isEqualToString:@"exe"])
-        selection = selection.URLByDeletingLastPathComponent;
     NSURL *steam = [selection URLByAppendingPathComponent:@"TransOcean.app/Contents"];
     if ([selection.pathExtension.lowercaseString isEqualToString:@"app"])
         steam = [selection URLByAppendingPathComponent:@"Contents"];
     if ([fm fileExistsAtPath:[steam URLByAppendingPathComponent:@"Data/mainData"].path])
         return steam;
-    if ([selection.pathExtension.lowercaseString isEqualToString:@"app"]) {
-        NSURL *resources = [selection URLByAppendingPathComponent:@"Contents/Resources"];
-        NSURL *game = [resources URLByAppendingPathComponent:@"GameData"];
-        if ([fm fileExistsAtPath:game.path]) selection = game;
-        else selection = [resources URLByAppendingPathComponent:
-            @"drive_c/Program Files/Deck 13/TransOcean - The Shipping Company"];
-    }
-    if ([fm fileExistsAtPath:[selection URLByAppendingPathComponent:@"TransOcean.exe"].path] &&
-        [fm fileExistsAtPath:[selection URLByAppendingPathComponent:@"TransOcean_Data"].path])
-        return selection;
     if ([fm fileExistsAtPath:[selection URLByAppendingPathComponent:@"Data/mainData"].path])
         return selection;
     return nil;
@@ -82,28 +68,10 @@ static NSArray<NSURL *> *steamGames(void) {
     return candidates;
 }
 
-static NSArray<NSURL *> *playerLocations(void) {
-    NSMutableArray *locations = [NSMutableArray arrayWithObject:NSBundle.mainBundle.bundleURL];
-    for (NSString *path in @[[NSHomeDirectory() stringByAppendingPathComponent:@"Applications"],
-                             @"/Applications", @"/Volumes/Swap", @"/Volumes/Recomps2/NX2Apple",
-                             @"/Volumes/Recomps3/NX2Apple", @"/Volumes/Recomps/NX2Apple"]) {
-        [locations addObject:[[NSURL fileURLWithPath:path isDirectory:YES] URLByAppendingPathComponent:appName]];
-    }
-    return locations;
-}
-
 NSURL *locateGame(NSURL *selection) {
     if (selection) return gameFolder(selection);
     for (NSURL *candidate in steamGames()) {
         NSURL *folder = gameFolder(candidate);
-        if (folder) return folder;
-    }
-    NSURL *desktop = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:
-        @"Desktop/TransOcean - The Shipping Company - German.app"]];
-    NSURL *folder = gameFolder(desktop);
-    if (folder) return folder;
-    for (NSURL *candidate in playerLocations()) {
-        folder = gameFolder(candidate);
         if (folder) return folder;
     }
     return nil;
@@ -115,14 +83,6 @@ static NSString *verify(NSURL *root, NSDictionary *files) {
         struct stat st;
         if (lstat(file.fileSystemRepresentation, &st) || !S_ISREG(st.st_mode)) return relative;
         if (![sha256(file) isEqualToString:files[relative]]) return relative;
-    }
-    return nil;
-}
-
-static NSURL *findPlayer(NSURL *runtime, NSDictionary *files) {
-    for (NSURL *candidate in runtime ? @[runtime] : playerLocations()) {
-        NSURL *folder = gameFolder(candidate);
-        if (folder && !verify(folder, files)) return folder;
     }
     return nil;
 }
@@ -162,56 +122,59 @@ static NSURL *linkPaths(NSURL *state, NSDictionary<NSString *, NSURL *> *paths, 
     return root;
 }
 
-NSURL *resolveGame(NSURL *game, NSURL *runtime, NSURL *state, BOOL checkOnly, NSString **issue) {
-    NSURL *url = [NSBundle.mainBundle URLForResource:@"inputs" withExtension:@"json"];
+NSURL *resolveGame(NSURL *game, NSURL *state, BOOL checkOnly, NSString **issue) {
+    NSBundle *bundle = NSBundle.mainBundle;
+    NSURL *url = [bundle URLForResource:@"inputs" withExtension:@"json"];
     NSData *data = [NSData dataWithContentsOfURL:url];
     NSDictionary *manifest = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
-    NSDictionary *files = manifest[@"files"], *modules = manifest[@"player"];
-    if (!files.count || !modules.count || ![manifest[@"original"] count]) {
+    NSDictionary *files = manifest[@"steam"], *modules = manifest[@"player"];
+    NSArray *shaders = manifest[@"shader_files"];
+    if (!files.count || !modules.count || !shaders.count) {
         *issue = @"inputs.json";
         return nil;
     }
-    NSFileManager *fm = NSFileManager.defaultManager;
-    BOOL steamMac = [fm fileExistsAtPath:[game URLByAppendingPathComponent:@"Data/mainData"].path];
-    BOOL prepared = !steamMac && [sha256([game URLByAppendingPathComponent:@"TransOcean.exe"])
-        isEqualToString:modules[@"TransOcean.exe"]];
-    if (prepared) {
-        *issue = verify(game, checkOnly ? files : modules);
-        if (!*issue && !checkOnly) {
-            NSMutableDictionary *core = [files mutableCopy];
-            [core removeObjectsForKeys:modules.allKeys];
-            for (NSString *relative in core.allKeys)
-                if (!manifest[@"original"][relative]) [core removeObjectForKey:relative];
-            *issue = verify(game, core);
-        }
-        return *issue ? nil : game;
-    }
-    *issue = verify(game, steamMac ? manifest[@"steam_mac"] : manifest[@"original"]);
+
+    NSURL *player = [bundle.resourceURL URLByAppendingPathComponent:@"Player" isDirectory:YES];
+    *issue = verify(player, modules);
     if (*issue) return nil;
-    NSURL *player = findPlayer(runtime, modules);
-    if (!player) { *issue = @"PCNative GameData (--runtime)"; return nil; }
+
     NSMutableDictionary<NSString *, NSURL *> *paths = [NSMutableDictionary dictionary];
+    for (NSString *module in modules) paths[module] = [player URLByAppendingPathComponent:module];
+    paths[@"TransOcean_Data/Mono/mono.dll"] = paths[@"mono.dll"];
+    paths[@"TransOcean_Data/Plugins/CSteamworks.dll"] = paths[@"CSteamworks.dll"];
+
+    // The Mac build places the managed runtime configuration under Data/Managed.
+    // The bundled player reads it under TransOcean_Data/Mono.
     for (NSString *relative in files) {
-        NSURL *source = [(modules[relative] || steamMac ? player : game) URLByAppendingPathComponent:relative];
-        if (steamMac && [relative hasPrefix:@"TransOcean_Data/"]) {
-            NSString *local = [relative substringFromIndex:@"TransOcean_Data/".length];
-            // The Mac edition stores its port bundles and XML files beside Data.
-            // Its engine-specific scenes and assemblies require the matching PCNative player.
-            NSString *category = local.pathComponents.firstObject;
-            if ([@[@"HarbourDistances", @"SceneData", @"Xml", @"Languages"] containsObject:category])
-                source = [game URLByAppendingPathComponent:local];
-            else if ([category isEqualToString:@"Managed"] && !modules[relative]) {
-                NSURL *managed = [game URLByAppendingPathComponent:[@"Data/" stringByAppendingString:local]];
-                if ([sha256(managed) isEqualToString:files[relative]]) source = managed;
-            }
-        }
+        NSURL *source = [game URLByAppendingPathComponent:relative];
         struct stat st;
+        BOOL verifyHash = checkOnly || [relative hasPrefix:@"Data/Managed/"] ||
+            [relative isEqualToString:@"Data/mainData"] || [relative isEqualToString:@"Data/level0"] ||
+            [shaders containsObject:relative];
         if (lstat(source.fileSystemRepresentation, &st) || !S_ISREG(st.st_mode) ||
-            (checkOnly && ![sha256(source) isEqualToString:files[relative]])) {
+            (verifyHash && ![sha256(source) isEqualToString:files[relative]])) {
             *issue = relative;
             return nil;
         }
-        paths[relative] = source;
+        NSString *local = [relative hasPrefix:@"Data/"] ? [relative substringFromIndex:5] : relative;
+        NSString *target = [@"TransOcean_Data/" stringByAppendingString:local];
+        paths[target] = source;
+        if ([local hasPrefix:@"Managed/etc/"])
+            paths[[@"TransOcean_Data/Mono/" stringByAppendingString:[local substringFromIndex:8]]] = source;
     }
-    return linkPaths(state, paths, issue);
+
+    // Steam supplies the selected language independently of the player version.
+    NSURL *languages = [game URLByAppendingPathComponent:@"Languages" isDirectory:YES];
+    NSArray *entries = [NSFileManager.defaultManager contentsOfDirectoryAtURL:languages
+        includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:nil];
+    NSUInteger count = 0;
+    for (NSURL *entry in entries) {
+        struct stat st;
+        if (![entry.pathExtension.lowercaseString isEqualToString:@"loca"] ||
+            lstat(entry.fileSystemRepresentation, &st) || !S_ISREG(st.st_mode) || !st.st_size) continue;
+        paths[[@"TransOcean_Data/Languages/" stringByAppendingString:entry.lastPathComponent]] = entry;
+        count++;
+    }
+    if (!count) { *issue = @"Languages"; return nil; }
+    return checkOnly ? game : linkPaths(state, paths, issue);
 }

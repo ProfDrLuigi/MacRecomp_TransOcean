@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed launcher from a local PCNative app and package its release."""
+"""Build and package the standalone Apple silicon player and launcher."""
 import argparse
 import hashlib
 import json
@@ -30,19 +30,24 @@ def verify(bundle):
     run("/usr/bin/codesign", "--verify", "--deep", "--strict", bundle)
 
 
-def build(source, destination):
+def build(source, destination, player):
     verify(source)
     base = source / "Contents"
     info = plistlib.loads((base / "Info.plist").read_bytes())
-    if (info["PCNativeGameVersion"] != PROFILE["game"] or
-            info["CFBundleShortVersionString"] != PROFILE["wrapper"] or
-            info["CFBundleExecutable"] != "TransOceanLauncher" or
-            info["CFBundleIdentifier"] != "org.pcnative.transocean"):
-        raise ValueError("Unexpected PCNative player")
+    if (info["CFBundleExecutable"] != "TransOceanLauncher" or
+            info["CFBundleIdentifier"] not in ("org.pcnative.transocean", "org.pcnative.transocean.wrapper")):
+        raise ValueError("Unexpected source app")
+    host = player / "transocean-arm64"
+    run("/usr/bin/codesign", "--verify", "--strict", host)
+    if subprocess.check_output(["/usr/bin/lipo", "-archs", host]).strip() != b"arm64":
+        raise ValueError("The player must be native ARM64")
     for path, value in PROFILE["player"].items():
-        if digest(base / "Resources/GameData" / path) != value:
+        if digest(player / "GameData" / path) != value:
             raise ValueError(f"Incorrect player module {path}")
+    info["PCNativeGameVersion"] = PROFILE["game"]
     info["CFBundleIdentifier"] = "org.pcnative.transocean.wrapper"
+    info["CFBundleVersion"] = PROFILE["wrapper"]
+    info["CFBundleShortVersionString"] = PROFILE["wrapper"]
     target = destination / APP
     destination.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -55,12 +60,20 @@ def build(source, destination):
         mac.mkdir(parents=True)
         resources.mkdir()
         (contents / "Info.plist").write_bytes(plistlib.dumps(info))
-        for folder in ("Frameworks", "Resources/Licenses"):
-            shutil.copytree(base / folder, contents / folder)
+        shutil.copytree(player / "Frameworks", contents / "Frameworks")
+        shutil.copytree(base / "Resources/Licenses", resources / "Licenses")
+        modules = resources / "Player"
+        modules.mkdir()
+        for path in PROFILE["player"]:
+            shutil.copyfile(player / "GameData" / path, modules / path)
         for file in ("Defaults.reg", "AppIcon.icns"):
             shutil.copyfile(base / "Resources" / file, resources / file)
         shutil.copyfile(DEV / "inputs.json", resources / "inputs.json")
-        shutil.copy2(base / "MacOS/transocean-arm64", mac / "transocean-arm64")
+        native = mac / "transocean-arm64"
+        shutil.copy2(host, native)
+        run("/usr/bin/install_name_tool", "-rpath", "@executable_path/Frameworks",
+            "@executable_path/../Frameworks", native)
+        run("/usr/bin/codesign", "--force", "--sign", "-", native)
         launcher = mac / "TransOceanLauncher"
         run("/usr/bin/clang", "-arch", "arm64", "-mmacosx-version-min=26.6", "-O2",
             "-fobjc-arc", "-Wall", "-Wextra", "-framework", "AppKit", "-framework", "Security",
@@ -78,10 +91,17 @@ def package(bundle, destination):
         raise ValueError("Expected the standalone launcher")
     if (bundle / "Contents/Resources/inputs.json").read_bytes() != (DEV / "inputs.json").read_bytes():
         raise ValueError("The launcher is out of date")
+    runtime = bundle / "Contents/Resources/Player"
+    for module, expected in PROFILE["player"].items():
+        if digest(runtime / module) != expected:
+            raise ValueError(f"Invalid runtime module {module}")
     destination.mkdir(parents=True, exist_ok=True)
     path = destination / ARCHIVE
     with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         for file in sorted(bundle.rglob("*")):
+            if file.parent == runtime and file.name in PROFILE["player"] and not file.is_symlink():
+                archive.write(file, file.relative_to(bundle.parent))
+                continue
             if file.is_symlink() or file.suffix.lower() in {".dll", ".exe", ".loca", ".sav", ".assets", ".crgl"}:
                 raise ValueError(f"Unexpected launcher file {file.name}")
             if file.is_file() and file.name != ".DS_Store":
@@ -100,6 +120,13 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     parser.add_argument("--package", action="store_true", help="Package an existing launcher for release")
+    parser.add_argument("--player", type=Path, help="Directory containing the compiled ARM64 player")
     args = parser.parse_args()
-    action = package if args.package else build
-    action(args.source.resolve(strict=True), args.destination.resolve())
+    source = args.source.resolve(strict=True)
+    destination = args.destination.resolve()
+    if args.package:
+        package(source, destination)
+    else:
+        if not args.player:
+            parser.error("--player is required when building an app")
+        build(source, destination, args.player.resolve(strict=True))

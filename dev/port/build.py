@@ -1,6 +1,4 @@
-#!/usr/bin/env python3
-"""Stage a private TransOcean installation and translate its matching x64 player."""
-
+"""Compile the native player and generate the renderer for the Mac Steam build."""
 import argparse
 import hashlib
 import json
@@ -11,58 +9,42 @@ import subprocess
 import sys
 
 PORT = Path(__file__).resolve().parent
-REPO = PORT.parents[1]
+REPO = Path(os.environ["PCNATIVE_ROOT"]).resolve(strict=True)
+DEPS = Path(os.environ["PCNATIVE_DEPS_ROOT"]).resolve(strict=True)
 PROFILE = json.loads((PORT / "inputs.json").read_text())
-DEPS = Path(os.environ.get("PCNATIVE_DEPS_ROOT", "/Volumes/Swap/Recomp-Stuff/PCNative"))
 DXVK = DEPS / "dxvk/dxvk-macos-v3.1.1-macos.3-x86_64/dxvk-macos-v3.1.1-macos.3-x86_64/x86_64-windows"
-DATA = "TransOcean_Data"
 MONO_BASE = 0x1F480000000
 
 
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def verify(path, expected):
-    if path.is_symlink() or digest(path) != expected:
-        raise ValueError(f"Unrecognized TransOcean input: {path}")
+    with path.open("rb") as stream:
+        if path.is_symlink() or hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+            raise ValueError(f"Unrecognized player input: {path}")
 
 
-def stage(source, player, sdk, renderer, build):
-    for name, expected in PROFILE["original"].items():
-        verify(source / name, expected)
-    if any(path.is_symlink() for path in (source / DATA).rglob("*")):
-        raise ValueError("Linked game data")
-    for relative in ("Data/Managed/UnityEngine.dll", "Data/Mono/mono.dll"):
-        verify(player.parent / "win32_nondevelopment" / relative, PROFILE["original"][f"{DATA}/{relative[5:]}"])
-    verify(sdk / "x86/CSteamworks.dll", PROFILE["original"][f"{DATA}/Plugins/CSteamworks.dll"])
+def stage(steam, windows, player, sdk, moltenvk, build):
+    from renderer import generate
+
     images = {
         "TransOcean.exe": player / "player_win.exe",
         "mono.dll": player / "Data/Mono/mono.dll",
         "CSteamworks.dll": sdk / "x86_64/CSteamworks.dll",
+        "d3d9.dll": DXVK / "d3d9.dll",
+        "dxgi.dll": DXVK / "dxgi.dll",
+        "steam_api64.dll": sdk / "Steamworks.NET/redist/steam_api64.dll",
     }
-    images.update({name: DXVK / name for name in ("d3d9.dll", "dxgi.dll")})
-    verify(renderer, PROFILE["moltenvk"])
-    for name, expected in PROFILE["images"].items():
-        verify(images[name], expected)
-    engine = player / "Data/Managed/UnityEngine.dll"
-    steam = sdk / "Steamworks.NET/redist/steam_api64.dll"
-    verify(engine, PROFILE["metadata"][engine.name])
-    verify(steam, PROFILE["metadata"][steam.name])
+    for name, path in images.items():
+        expected = PROFILE["images"].get(name) or PROFILE["metadata"][name]
+        verify(path, expected)
+    verify(moltenvk, PROFILE["moltenvk"])
     game = build / "GameData"
-    game.mkdir(exist_ok=False)
-    shutil.copytree(source / DATA, game / DATA, ignore=shutil.ignore_patterns(
-        ".DS_Store", "output_log.txt", "mono.dll", "CSteamworks.dll", "UnityEngine.dll"))
-    shutil.copyfile(engine, game / DATA / "Managed/UnityEngine.dll")
-    shutil.copyfile(steam, game / steam.name)
-    for name, source_file in images.items():
-        shutil.copyfile(source_file, game / name)
-    shutil.copyfile(images["mono.dll"], game / DATA / "Mono/mono.dll")
-    shutil.copyfile(images["CSteamworks.dll"], game / DATA / "Plugins/CSteamworks.dll")
+    game.mkdir(parents=True, exist_ok=False)
+    for name, path in images.items():
+        shutil.copyfile(path, game / name)
     frameworks = build / "Frameworks"
-    frameworks.mkdir()
-    shutil.copyfile(renderer, frameworks / "libMoltenVK.dylib")
+    frameworks.mkdir(exist_ok=True)
+    shutil.copy2(moltenvk, frameworks / "libMoltenVK.dylib")
+    generate(steam / "Data", windows / "TransOcean_Data", build / "renderer.inc", PROFILE)
 
 
 def translate(build, jobs):
@@ -75,7 +57,7 @@ def translate(build, jobs):
     }
     images = [game / name for name in PROFILE["images"]]
     args = [sys.executable, "-B", "-m", "recomp", *images, "-o", generated, "-j", str(jobs)]
-    args.extend(["--msvc-setjmp", "TransOcean.exe=0x5ac8e0"])
+    args.extend(["--msvc-setjmp", "TransOcean.exe=0x5bd010"])
     args.extend(["--dll-base", f"mono.dll={MONO_BASE:#x}", "--dll-base", "d3d9.dll=0x3ed40000000",
                  "--dll-base", "dxgi.dll=0x10010000000"])
     subprocess.run(args, cwd=REPO, env=env, check=True)
@@ -92,16 +74,17 @@ def translate(build, jobs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("source", "player", "sdk", "renderer", "build"):
+    for name in ("steam", "windows", "player", "sdk", "moltenvk", "build"):
         parser.add_argument(name, type=Path)
     parser.add_argument("-j", type=int, default=10)
     args = parser.parse_args()
     build = args.build.resolve()
-    source = args.source.resolve(strict=True)
-    if build.is_relative_to(source) or " " in str(build):
-        parser.error("Use a space-free build directory outside the installation")
-    stage(source, args.player.resolve(strict=True), args.sdk.resolve(strict=True),
-          args.renderer.resolve(strict=True), build)
+    steam = args.steam.resolve(strict=True)
+    windows = args.windows.resolve(strict=True)
+    if build.is_relative_to(steam) or build.is_relative_to(windows) or " " in str(build):
+        parser.error("Use a space-free build directory outside the installations")
+    stage(steam, windows, args.player.resolve(strict=True), args.sdk.resolve(strict=True),
+          args.moltenvk.resolve(strict=True), build)
     translate(build, args.j)
     import build_host
     build_host.link(build, args.j)

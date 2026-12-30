@@ -153,7 +153,6 @@ int main(void) {
         BOOL checkOnly = [arguments containsObject:@"--check"];
         BOOL interactive = !checkOnly && ![arguments containsObject:@"--play"];
         NSURL *selection = nil;
-        NSURL *runtime = nil;
         NSURL *state = [[fm URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject
             URLByAppendingPathComponent:@"PCNative/TransOcean - The Shipping Company" isDirectory:YES];
         if (diagnostic && [env[@"PCNATIVE_STATE_DIR"] isAbsolutePath])
@@ -163,8 +162,7 @@ int main(void) {
             if ([arg isEqualToString:@"--play"] || [arg isEqualToString:@"--check"] ||
                 [arg isEqualToString:@"--diagnostics"] || [arg hasPrefix:@"-psn_"]) continue;
             if ([arg isEqualToString:@"-AppleLanguages"]) { ++i; continue; }
-            if (![arg isEqualToString:@"--state"] && ![arg isEqualToString:@"--game"] &&
-                ![arg isEqualToString:@"--runtime"])
+            if (![arg isEqualToString:@"--state"] && ![arg isEqualToString:@"--game"])
                 return fail(strings->badOption);
             if ([arg isEqualToString:@"--game"] &&
                 (i + 1 == arguments.count || [arguments[i + 1] hasPrefix:@"--"])) continue;
@@ -173,7 +171,6 @@ int main(void) {
                 return fail(strings->badPath);
             NSURL *url = [NSURL fileURLWithPath:arguments[i]];
             if ([arg isEqualToString:@"--state"]) state = url;
-            else if ([arg isEqualToString:@"--runtime"]) runtime = url;
             else selection = url;
         }
         NSURL *config = [state URLByAppendingPathComponent:@"Launcher.plist"];
@@ -197,7 +194,7 @@ int main(void) {
         }
         if (!game) return fail(strings->noGame);
         NSString *issue = nil;
-        NSURL *root = resolveGame(game, runtime, state, checkOnly, &issue);
+        NSURL *root = resolveGame(game, state, checkOnly, &issue);
         if (!root) return fail([NSString stringWithFormat:@"%@\n%@",
             strings->invalid, issue]);
         if (checkOnly) {

@@ -8,7 +8,7 @@
       "id": "game",
       "role": "game",
       "label": "TransOcean game folder",
-      "help": "The launcher checks your Steam libraries automatically. For a different location, select a folder containing TransOcean.app or TransOcean.exe.",
+      "help": "The launcher checks your Steam libraries automatically. For a different location, select a folder containing TransOcean.app.",
       "formats": [
         {
           "type": "folder"
@@ -50,6 +50,6 @@
     ]
   },
   "exit_codes": {
-    "2": "Check your game version, local PCNative player, profile lock and Steam online connection."
+    "2": "Check your Steam Mac game version, profile lock and Steam online connection."
   }
 }

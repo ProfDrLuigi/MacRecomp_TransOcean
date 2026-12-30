@@ -1,62 +1,32 @@
 {
-  "game_version": "2014_12_05_TransOcean",
-  "unity": "4.5.4f1",
+  "game_version": "2014_12_09_TransOcean",
+  "unity": "4.6.1f1",
   "appid": 289930,
-  "original": {
-    "TransOcean.exe": "bdcb59f763acdf606e81dc54de1fb5a0c72f42e76d416879540f4d8df29cc8cf",
-    "TransOcean_Data/mainData": "220c39972729eb477a407542df53d3cb5f008ff75f1e0ba7f1f2fdfc644b40d9",
-    "TransOcean_Data/level0": "dc19d7215a382e68b346d5265cd5b4566c85b690c25abd23a95a7c4f8014ff0f",
-    "TransOcean_Data/Languages/german.loca": "f56216d62296df81047d1fa9e1592acf7cbfaab6708822c155dec6555711c058",
-    "TransOcean_Data/Plugins/CSteamworks.dll": "21da08ace79c2443067180ec7efcf5358d21d79e2befa8ffe217541edf02acf1",
-    "TransOcean_Data/Mono/mono.dll": "272797fcfc6f3a470390b835071fcb832ffdbdbb93c108fe072f78ecc10ad74b",
-    "TransOcean_Data/Managed/Assembly-CSharp-firstpass.dll": "f1d9afbed990cf6b034548ab4ee1eb2634fbdef7c4937fb35ec03f744b625a5b",
-    "TransOcean_Data/Managed/Assembly-CSharp.dll": "e54a3848c0777b4420e9db62598cbc367273a4e8236243665e0584fa3ad517b8",
-    "TransOcean_Data/Managed/Assembly-UnityScript-firstpass.dll": "9bdf0df4adcbfcffa956fb4332b8f697794aa9ca846c913bf2b45a45cb799fa1",
-    "TransOcean_Data/Managed/Assembly-UnityScript.dll": "181f8b8f07e7e4bcde8d882ac4e0bf97243448741c258fac2bedddc47d52d1d8",
-    "TransOcean_Data/Managed/Boo.Lang.dll": "736972d3d4ad283b27e1e808cef0438ffe84f078b83249c7393d9d5567b01616",
-    "TransOcean_Data/Managed/CloudSystem.Runtime.dll": "8a5f97315154ce7c323ab403f14b214ef2862265ee4e31350e8195acb154d949",
-    "TransOcean_Data/Managed/DecalSystem.Runtime.dll": "1b94d129c62c85a760604a7f2b9a79fcde4610d296756a5a0414c9ada0789d55",
-    "TransOcean_Data/Managed/HOTween.dll": "f86145bd8796f1b7eb9f877409b3a4a28c401f4bf9b3319b804944bfeb0c5600",
-    "TransOcean_Data/Managed/I18N.West.dll": "f1b0ff1b1eb869d5af751e03303bf9bab0efe37150c893c576c3c64637d7cbe3",
-    "TransOcean_Data/Managed/I18N.dll": "b2e7fcaf50ec611f01d11f5f948713680868cad63494e1cec0e36638afccb4fc",
-    "TransOcean_Data/Managed/Ionic.Zip.Reduced.dll": "6d91f45a2c9f9b40fc1454b78d5b5b481abd59b8198f2ba1cd0ea81fe2cdd35c",
-    "TransOcean_Data/Managed/JsonFx.Json.dll": "3543e582bed0149320a5e1fc7ad686b94544f73a3f062518d9e87cf8ce7d8b61",
-    "TransOcean_Data/Managed/MaterialAnimatorLite.dll": "2a812781de7db72d731a6cc1d76463f951da2c0c8bf9d97df602bce7d255b256",
-    "TransOcean_Data/Managed/Mono.Security.dll": "3ba246d799cc8ca79cde058e3e6da8a3738f7dbd4d90975916f2d186d49eb16a",
-    "TransOcean_Data/Managed/System.Core.dll": "b6c0a9ef6c5862f85a40ad0338ca6ee67749b3db06f585da6669854835299e48",
-    "TransOcean_Data/Managed/System.Xml.dll": "38a4891ed90f1e2826716b28bf2c9b5b50589022344ea4cf6cec90a0ada4e939",
-    "TransOcean_Data/Managed/System.dll": "d59f8f1e8dace75a6e1389b216f3d6d208d9e233565a380ba384554681a5ff3a",
-    "TransOcean_Data/Managed/UnityEngine.dll": "662d804ea08cffe86375c4e9c72d6108a5cc34a267740145d4823288fc6fdb87",
-    "TransOcean_Data/Managed/UnityScript.Lang.dll": "dde27f2b6ad89dc90d86bf17ca445bd899316f2a454e36ba976e08d70abbf3b1",
-    "TransOcean_Data/Managed/mscorlib.dll": "15acde5a26c4d9e7e831080787cd7c144fc089e11fafc1ab6d0912b3d2f05a5d"
-  },
   "images": {
-    "TransOcean.exe": "30d3d4496c04a65d6bd95ddd18cb1a86aeb96b4e324feb82edcbd89ff57e603a",
-    "mono.dll": "097ef384a751a6a2b39daea96aac7f9d4486730426a7200bb038e9db61f8c188",
+    "TransOcean.exe": "f1a57b5d5d6a04b8208f3dc7473ecea5dff140455a63aaeae89cf6844187c33e",
+    "mono.dll": "63eeb9bc4a30829a62a0a29ac5524095520375bce5f09d9e8d24510f20d8504a",
     "CSteamworks.dll": "f4cd378082712f4caca60a5135c77e3102de36aba7bf3883d7460d2066228f1d",
     "d3d9.dll": "8e81452429299cc4b24d0c739e9a725358ab9607d07996925b0e77c7bff9ddfd",
     "dxgi.dll": "939e7d7217abdb1884b26d5563519a29bc36bbd35eb71896c2ae17588f4cef75"
   },
   "metadata": {
-    "UnityEngine.dll": "482451f3367c1c3d8ab78f7a182ffb0088b949309958be6445d3e617de98ea08",
     "steam_api64.dll": "7aeb040d3d53b715eb1715f1caa49e30c10341ddbcc380cb82bc6a0b1fea0134"
   },
   "moltenvk": "53490039377fd24da21c2262470c0f2178383a19c113214ded529a127403be67",
-  "graphics_defaults": {
-    "Screen Width_h513488239": 1400,
-    "Screen Height_h3008911926": 900,
-    "Windowmode_h1882141834": 1,
-    "Quality_h3135077448": 10,
-    "Texture Quality_h2404649175": 0,
-    "Anti Aliasing_h336946305": 0,
-    "Shadow Quality_h1725948110": 6,
-    "Surface Details_h74993106": 0,
-    "Water Quality_h2902916797": 0,
-    "Postprocessing_h4079380022": 0,
-    "Light Quality_h1123305814": 3,
-    "VSync_h223806132": 0,
-    "UnityGraphicsQuality_h1669003810": 6,
-    "Always Confirm Commissions_h2453038584": 1,
-    "Free MiniGame Camera Mode_h2451778150": 1
+  "steam": {
+    "Resources/unity_builtin_extra": "303a1e91e9039ef8c85ec5382d8ef45cedac5489513a51adbbd26fbe0a6226cb",
+    "resources.assets": "8175735dc0d90355809b1e698425bd303fc3e490680ed4e541742cbac07862d0",
+    "sharedassets0.assets": "ae3c5401a6c1146b33503a494a1648aa08cf29a8b68d5d5f7ce9ee326f3dfa03",
+    "sharedassets1.assets": "1dfc20e15e2078be9e9e19e63eb539fa5d8163e7eba87835d8be24b8564e137a",
+    "sharedassets31.assets": "debcd90b73848b757d6463d501384fc69e68ce68c333a7ed0f8da5617835caa2",
+    "sharedassets7.assets": "012d5333ce91f51d06e944c9a4ca1ab14c769680e35eb855e0737c6988913bcc"
+  },
+  "renderer": {
+    "Resources/unity_builtin_extra": "e078e5c3b9495d2136cd2951a5958359459aa6be70d4f3ced1f2870dd21f20d5",
+    "resources.assets": "0cd7c92e5ba09b88d86f5d9af54e6511d7ab3d46be1a67cd5b6294730a1deda6",
+    "sharedassets0.assets": "ef44ee4ea9bec58905993610f6fdf5b949027b7fd03b61bfcb7308611daff364",
+    "sharedassets1.assets": "6208bfe729a373b657a7220c44a7f4557695748342aba320cd8ea1a6587e222f",
+    "sharedassets31.assets": "53a6fab2b20e9bf8fe4263db2794a821e7f24a1c65ff793425d22800c938c051",
+    "sharedassets7.assets": "e16fad75b8bada9cd3167379106c81da8cb117d0daa4721fe327047e3450074b"
   }
 }
